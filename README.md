@@ -1,21 +1,23 @@
 # ✂️ barberCommon — מודעות המשחקים של אבי וקוקו
 
-מודול JavaScript משותף לפרסומות הקומיקס המונפשות במשחקי המספרה: **Flappy Barber**, **Temple Run Maspera** ו־**Barber Battle**. ללא שרת, ללא תשלום וללא צורך להפעיל GitHub Pages ברפו הזה.
+מודול JavaScript משותף לפרסומות הקומיקס המונפשות במשחקי המספרה: **Flappy Barber**, **Temple Run Maspera** **Barber Battle** ו־**Gabay Racing**. ללא שרת, ללא תשלום וללא צורך להפעיל GitHub Pages ברפו הזה.
 
 ## שילוב במשחק חדש
 
 ```html
-<script src="https://cdn.jsdelivr.net/gh/shalevg12/barberCommon@main/ads.js"></script>
+<script async src="https://cdn.jsdelivr.net/gh/shalevg12/barberCommon@COMMIT/ads.js"
+        integrity="sha384-DIGEST" crossorigin="anonymous"></script>
 <script>
-const ads = window.BarberCommonAds?.create({
+let client;
+const ads = () => client ??= window.BarberCommonAds?.create({
   gameId: 'newBarberGame',
   deathsPerAd: 2,
   durationSeconds: 15,
   playerId: () => 'guest'
 });
 
-function onGameOver() { ads?.recordGameOver(); }
-function onRemoveAdsClick() { ads?.removeAds(); }
+function onGameOver() { ads()?.recordGameOver(); }
+function onRemoveAdsClick() { ads()?.removeAds(); }
 </script>
 ```
 
@@ -28,10 +30,18 @@ function onRemoveAdsClick() { ads?.removeAds(); }
 - מצב הפסילות והצפיות נשמר מקומית תחת `barberCommon:ads:v1` לצורך תאימות למשתמשים קיימים. שדות `adFree` מגרסאות קודמות אינם מקנים פטור.
 - הצפיות נספרות **לכל מזהה שחקן** בכל המשחקים בדפדפן ובדומיין `shalevg12.github.io`. הפסילות נספרות בנפרד לכל משחק. `guest` אינו חשבון משתמש — אין סנכרון בין מכשירים.
 - ב־Barber Battle הפסד של **קרב שלם** הוא פסילה אחת. ב־Temple Run וב־Flappy Barber כל סיום ריצה / מעוף הוא פסילה.
-- המדיה מוטמעת ב־`ads.js` כ־WebP מונפש ואין צורך באחסון קבצים נפרד.
+- המדיה מוטמעת ב־`ads.js` כאיורי SVG ותמונות WebP להנפשה ב־Canvas ואין צורך באחסון קבצים נפרד.
 
 ## אירוח והפצה
 
 הקובץ המקורי נמצא ברפו הזה ב־`ads.js`. המשחקים טוענים אותו באמצעות CDN חינמי (jsDelivr) שמגיש ישירות קבצים מה־GitHub הציבורי. שינויים ב־`main` עשויים להופיע ב־CDN באיחור עקב מטמון.
 
 תיקיית `barberCommon/` הישנה ברפו `barber-battle` נשמרת זמנית לתאימות עם גרסאות קודמות שכבר נטענו במכשירי הלקוחות.
+
+## Review and release
+
+Edit src/ads.js (API and styles) and src/film.js (timed animation). The layer atlas and unmodified WebP cutouts come from Gabay Racing. Run `python3 build.py` to generate ads.js and print its SHA-384 integrity value. Commit the generated script with its sources.
+
+Serve this directory locally and open preview.html to exercise the production client with a separate preview player. Replay simulates two losses. Run `python3 tests/ad.py` with Python Playwright and its Chromium and WebKit browsers installed. CHROMIUM and WEBKIT optionally specify executable paths.
+
+After approval, replace COMMIT and sha384-DIGEST with the full release SHA and its matching integrity value. Verify the CDN bytes against the build before changing the script tag in all four games. Keep async loading and anonymous CORS. Roll back both values together. This branch changes no live game pins.
