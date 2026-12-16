@@ -1,4 +1,4 @@
-/* BarberCommon Ads v2.1 — shared skippable in-game interstitials for Avi & Koko. */
+/* BarberCommon Ads v2.2 — shared skippable in-game interstitials for Avi & Koko. */
 (function (root) {
   'use strict';
   if (root.BarberCommonAds) return;
@@ -12,6 +12,7 @@
     continue: 'ממשיכים לשחק!'
   };
   /* ART */
+  const catalog=[{id:'racing',name:'גבאי רייסינג',title:'הפן המעופף',beats,draw:scene},flappy,runner,battle];
   const DEFAULTS = Object.freeze({ gameId: 'barberGame', deathsPerAd: 2, durationSeconds: 15, skipAfterSeconds: 5, minIntervalMs: 0, playerId: null });
   const STYLE = `
 .bc-ad-cover,.bc-ad-gift{
@@ -56,14 +57,15 @@
   `;
   let styleInjected=false;
   let currentOverlay=null;
-  const defaultState=()=>({deaths:{}, lastShown:{}, views:{}});
+  const defaultState=()=>({deaths:{}, lastShown:{}, views:{},next:0});
+  let memory=defaultState();
   function load() {
     try { const parsed=JSON.parse(localStorage.getItem(STORAGE_KEY));
-      if(parsed && typeof parsed==='object')return {deaths:parsed.deaths||{},lastShown:parsed.lastShown||{},views:parsed.views||{}};
-    }catch(e){}
+      if(parsed && typeof parsed==='object')return {deaths:parsed.deaths||{},lastShown:parsed.lastShown||{},views:parsed.views||{},next:Number.isSafeInteger(parsed.next)&&parsed.next>=0?parsed.next:0};
+    }catch(e){return memory}
     return defaultState();
   }
-  function save(state) { try { localStorage.setItem(STORAGE_KEY,JSON.stringify(state)); } catch(e) {} }
+  function save(state) { memory=state; try { localStorage.setItem(STORAGE_KEY,JSON.stringify(state)); } catch(e) {} }
   function insertStyle(){ if(styleInjected)return;let st=document.createElement('style');st.id='bc-ad-style';st.textContent=STYLE;document.head.appendChild(st);styleInjected=true;}
   function normalizePlayer(v){const s=String(v===undefined||v===null?'guest':v).trim();return s.length?s.slice(0,120):'guest';}
   function makeNode(cls, html){const el=document.createElement('div');el.className=cls;el.innerHTML=html;document.body.appendChild(el);return el;}
@@ -97,7 +99,7 @@
     document.addEventListener('keydown',onEscape);
     currentOverlay={promise,close};tick();intervalId=setInterval(tick,160);
     // Keep timing and controls independent of canvas or image availability.
-    try { stopFilm=project(el,started,totalMs); } catch { /* retain text fallback */ }
+    try { stopFilm=project(el,started,totalMs,options.spot); } catch { /* retain text fallback */ }
     return promise;
   }
   function create(userConfig){
@@ -107,6 +109,7 @@
     const isAdFree=()=>false;
     const removeAds=()=>showJoke();
     function recordGameOver(){
+      if(currentOverlay)return currentOverlay.promise;
       const key=playerKey();const state=load();
       const id=gameId+'::'+key;
       state.deaths[id]=(Number(state.deaths[id])||0)+1;
@@ -117,13 +120,26 @@
         state.lastShown[id]=Date.now();
         const viewNumber=(Number(state.views[key])||0)+1;
         state.views[key]=viewNumber;
+        // One cursor per browser origin, independent of the game and player key.
+        const spot=catalog[state.next%catalog.length];
+        state.next=(state.next+1)%catalog.length;
         save(state);
         const skipAfterSeconds=viewNumber===1?5:viewNumber===2?3:0;
-        return showInterstitial({...options,playerKey:key,skipAfterSeconds});
+        return showInterstitial({...options,spot,playerKey:key,skipAfterSeconds});
       }
       save(state);return Promise.resolve({shown:false,reason:'not-due',deaths:state.deaths[id]});
     }
     return {recordGameOver,removeAds,isAdFree,getDeaths:()=>load().deaths[gameId+'::'+playerKey()]||0,getAdViews:()=>load().views[playerKey()]||0,playerId:playerKey};
   }
-  root.BarberCommonAds=Object.freeze({create,version:'2.1.0'});
+  // Opt-in screening page only. Never mutate the production loss or view counters.
+  if(document.currentScript?.hasAttribute('data-screening')){
+    root.screening={
+      list:catalog.map(({name,title})=>({name,title})),
+      play(index){
+        currentOverlay?.close('switched');
+        return showInterstitial({spot:catalog[index],durationSeconds:15,skipAfterSeconds:0});
+      }
+    };
+  }
+  root.BarberCommonAds=Object.freeze({create,version:'2.2.0'});
 })(window);

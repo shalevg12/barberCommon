@@ -164,7 +164,7 @@ function scene(c,w,h,t,still){
       line(c,'#ffffff94',2+i%3,x,H*(.22+(i*17%76)/100),x+42,H*(.22+(i*17%76)/100));
     }
     const zoom=1+.1*Math.sin(clock*2);
-    c.save();const exit=still?0:ease((t-11)/.55)-ease((4.85-t)/.55);
+    c.save();const exit=still?0:ease((t-11)/.55)+ease((4.85-t)/.55);
     c.translate(35*Math.sin(clock*3)-W*.66*exit,center+84+19*Math.sin(clock*4));
     c.scale(zoom,zoom);c.rotate(.13*Math.sin(clock*5)-back*.21);
     wings(c,clock);
@@ -237,7 +237,9 @@ function scene(c,w,h,t,still){
   c.restore();
 }
 let loading;
-function project(el,start,total){
+function project(el,start,total,spot){
+  const {beats,draw:paint}=spot;
+  el.dataset.spot=spot.id;
   const canvas=el.querySelector('canvas'), ctx=canvas.getContext('2d');
   const title=el.querySelector('.bc-ad-caption b'), words=el.querySelector('.bc-ad-caption span');
   const motion=matchMedia('(prefers-reduced-motion: reduce)');
@@ -260,7 +262,7 @@ function project(el,start,total){
       if(!motion.matches)words.animate?.([{transform:'scale(.86)'},{transform:'scale(1.04)'},{transform:'scale(1)'}],{duration:215});
     }
     ctx.setTransform(dpr,0,0,dpr,0,0);
-    scene(ctx,w,h,t,motion.matches);
+    paint(ctx,w,h,t,motion.matches);
   }
   loading??=loadArt();
   loading.then(()=>{if(!closed)draw(performance.now())}).catch(()=>{loading=null});

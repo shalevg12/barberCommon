@@ -6,7 +6,7 @@ def run(browser,size):
  p=browser.new_page(viewport=dict(zip(('width','height'),size)),is_mobile=True,has_touch=True)
  errors=[]
  p.on('pageerror',lambda e:errors.append(str(e)))
- p.route('**/*',lambda r:r.fulfill(path=root/('ads.js' if r.request.url.endswith('.js') else 'preview.html')))
+ p.route('**/*',lambda r:r.fulfill(path=root/('ads.js' if r.request.url.endswith('.js') else 'tests/cadence.html')))
  p.add_init_script('let now=Date.now();Date.now=()=>now;window.seek=t=>now=window.start+t')
  p.goto('https://ad.test/')
  p.evaluate("window.start=Date.now()")
@@ -32,6 +32,7 @@ def run(browser,size):
  assert not p.evaluate('other.recordGameOver()')['shown']
  p.evaluate("window.start=Date.now();window.done=other.recordGameOver();void 0")
  p.evaluate('seek(2999)');p.wait_for_timeout(180);assert skip.is_disabled()
+ assert p.locator('.bc-ad-cover').get_attribute('data-spot')=='flappy'
  p.evaluate('seek(3000)');skip.tap();assert p.evaluate('done')['reason']=='skipped'
  p.locator('#play').tap();assert skip.is_enabled()
  p.keyboard.press('Escape')

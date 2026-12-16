@@ -1,4 +1,4 @@
-/* BarberCommon Ads v2.1 — shared skippable in-game interstitials for Avi & Koko. */
+/* BarberCommon Ads v2.2 — shared skippable in-game interstitials for Avi & Koko. */
 (function (root) {
   'use strict';
   if (root.BarberCommonAds) return;
@@ -215,7 +215,7 @@ function scene(c,w,h,t,still){
       line(c,'#ffffff94',2+i%3,x,H*(.22+(i*17%76)/100),x+42,H*(.22+(i*17%76)/100));
     }
     const zoom=1+.1*Math.sin(clock*2);
-    c.save();const exit=still?0:ease((t-11)/.55)-ease((4.85-t)/.55);
+    c.save();const exit=still?0:ease((t-11)/.55)+ease((4.85-t)/.55);
     c.translate(35*Math.sin(clock*3)-W*.66*exit,center+84+19*Math.sin(clock*4));
     c.scale(zoom,zoom);c.rotate(.13*Math.sin(clock*5)-back*.21);
     wings(c,clock);
@@ -288,7 +288,9 @@ function scene(c,w,h,t,still){
   c.restore();
 }
 let loading;
-function project(el,start,total){
+function project(el,start,total,spot){
+  const {beats,draw:paint}=spot;
+  el.dataset.spot=spot.id;
   const canvas=el.querySelector('canvas'), ctx=canvas.getContext('2d');
   const title=el.querySelector('.bc-ad-caption b'), words=el.querySelector('.bc-ad-caption span');
   const motion=matchMedia('(prefers-reduced-motion: reduce)');
@@ -311,13 +313,185 @@ function project(el,start,total){
       if(!motion.matches)words.animate?.([{transform:'scale(.86)'},{transform:'scale(1.04)'},{transform:'scale(1)'}],{duration:215});
     }
     ctx.setTransform(dpr,0,0,dpr,0,0);
-    scene(ctx,w,h,t,motion.matches);
+    paint(ctx,w,h,t,motion.matches);
   }
   loading??=loadArt();
   loading.then(()=>{if(!closed)draw(performance.now())}).catch(()=>{loading=null});
   return ()=>{closed=true;cancelAnimationFrame(frame)};
 }
+const battle={
+ id:'battle',name:'אבן נייר ומספריים',title:'דו־קרב הספרים',
+ beats:[[0,'אבי','המפסיד מטאטא את המספרה!'],[2.35,'קוקו','אבן, נייר ו…'],[4,'ביחד','מספריים!'],
+ [6,'אבי','עוד פעם. הפעם תפתיע!'],[8.4,'ביחד','מספריים!'],[10.5,'קוקו','נו, מה ציפית משני ספרים?'],
+ [12.7,'מספרת גבאי','שני אלופים. אפס מטאטאים.']],
+ draw(c,w,h,t,still){
+  stage(c,w,h,['#ff905c','#ffdb68'],(W,H)=>{
+    const q=still?0:t,mid=H*.61;
+    c.fillStyle='#60d9ff';c.beginPath();c.moveTo(30,0);c.lineTo(-42,H);c.lineTo(W/2,H);c.lineTo(W/2,0);c.fill();
+    rays(c,mid,q*.09);line(c,'white',8,30,0,-42,H);
+    for(let i=0;i<3;i++)line(c,INK,9,-W/2,mid+31*i,W/2,mid+31*i);
+    const since=t-(t>=8.4?8.4:4);
+    const hit=ease(since*6)*(1-ease((since-1.5)*3));
+    const wind=sin(q*11)*(1-hit);
+    if(hit)part(c,'star',0,mid,hit*5,q*.6);
+    for(const k of [0,1]){
+      const dir=k?1:-1,x=dir*(112-23*hit);
+      actor(c,k,x,mid+30+wind*8,.91,q,{reach:hit+.1*wind,scissors:hit>.35,tilt:dir*(.08-.2*hit)});
+    }
+    disc(c,0,mid-110,37,INK,'white');c.fillStyle='#ffda4b';c.textAlign='center';c.font='900 31px Arial';c.fillText(hit?'תיקו':'VS',0,mid-100);
+    if(hit||t>12)sparkles(c,W,H,q);
+    if(H>510)tag(c,t>12?'נגמר בתיקו!':'קרב המספריים',H-66);
+  });
+ }
+};
 
+// Each spot paints in a shared 420-unit stage, with extra scenery on wide displays.
+const {sin,cos,PI}=Math;
+function stage(c,w,h,colors,draw){
+  const s=Math.min(w/420,h/424),W=w/s,H=h/s;
+  c.save();c.scale(s,s);c.translate(W/2,0);
+  c.lineJoin=c.lineCap='round';
+  const bg=c.createLinearGradient(0,0,0,H);
+  colors.forEach((col,i)=>bg.addColorStop(i/(colors.length-1),col));
+  c.fillStyle=bg;c.fillRect(-W/2,0,W,H);
+  draw(W,H);c.restore();
+}
+function tag(c,text,y,color='#ffda4b',size=23){
+  c.save();c.translate(0,y);c.rotate(-.035);
+  c.textAlign='center';c.direction='rtl';c.font='900 '+size+'px Arial';
+  const width=Math.min(c.measureText(text).width+42,380);
+  c.beginPath();c.roundRect(-width/2,-24,width,48,15);
+  c.fillStyle=color;c.fill();c.strokeStyle=INK;c.lineWidth=4;c.stroke();
+  c.fillStyle=INK;c.fillText(text,0,8,width-24);c.restore();
+}
+function rays(c,y,angle){
+  c.save();c.translate(0,y);c.rotate(angle);c.fillStyle='#ffffff29';
+  for(let i=0;i<22;i++){
+    c.rotate(PI/11);c.beginPath();c.moveTo(0,0);c.lineTo(-75,1200);c.lineTo(75,1200);c.fill();
+  }
+  c.restore();
+}
+function sparkles(c,W,H,t){
+  for(let i=0;i<26;i++){
+    const x=(i*139)%W-W/2;
+    const y=(t*109+i*83)%H;
+    if(Math.abs(x)>154||y>H*.8)part(c,'star',x,y,.36+.21*sin(i+t),t+i);
+  }
+}
+// Anchor at jacket centre. The photograph is never mirrored with the limbs.
+function actor(c,k,x,y,s,t,{run=0,fly=false,reach=0,tilt=0,scissors=false}={}){
+  c.save();c.translate(x,y);c.rotate(tilt);c.scale(s,s);
+  const side=k?-1:1,beat=sin(t*6+k);
+  if(fly)wings(c,t);
+  function limb(color,...points){
+    line(c,INK,23,...points);line(c,color,16,...points);
+  }
+  for(const dir of [-1,1]){
+    const stride=dir*run,foot=dir*23+stride*42,dy=91-Math.abs(run)*16;
+    limb('#365787',dir*14,27,dir*20+stride*23+11,55,foot,dy);
+    line(c,INK,23,foot,dy,foot+13,dy-2);
+    line(c,'#ff5658',16,foot,dy,foot+13,dy-2);
+    line(c,'white',3,foot-3,dy+6,foot+16,dy+4);
+  }
+  part(c,'coat'+k,0,0,1.22,beat*.05,1.36);
+  part(c,'scarf'+k,-9,-15,1.08,.6+.18*beat);
+  for(const dir of [-1,1]){
+    const thrust=dir===side?reach:0;
+    const hand=dir*(51+42*thrust)-run*dir*25;
+    const tip=7+beat*7-thrust*28-run*dir*28;
+    limb(k?'#3677cb':'#14ba9d',dir*31,-9,dir*55+thrust*8,18-run*dir*10,hand,tip);
+    if(scissors&&dir===side){
+      part(c,'shears',hand+dir*7,tip-26,1.53,dir*(1+.16*beat));
+      line(c,'white',4,hand+dir*21,tip-39,hand+dir*33,tip-54);
+    }
+    part(c,'hand',hand,tip,.62,dir*.76);
+  }
+  c.translate(0,-32+beat*3);c.rotate((k?.08:-.09)+sin(t*4)*.075);
+  const photo=faces[k],width=k?109:122,high=width*photo.height/photo.width;
+  c.drawImage(photo,-width/2,-high,width,high);
+  c.restore();
+}
+
+const flappy={
+ id:'flappy',name:'ציפור מספרה',title:'הפוני ברח',
+ beats:[[0,'אבי','קוקו, ראית את הפוני שלי?'],[2.4,'קוקו','הוא טס דרומה!'],
+ [4.6,'אבי','אחריו! בלי לגעת בעמודים!'],[7.2,'קוקו','ימינה! לא, ימינה שלי!'],
+ [10,'אבי','תפסתי! רגע… איפה הוא?'],[12.5,'קוקו','ענן עם פוני. עכשיו ראיתי הכול.']],
+ draw(c,w,h,t,still){
+  stage(c,w,h,['#40cafa','#a3f3ff','#fff5b0'],(W,H)=>{
+    const q=still?0:t, final=ease((t-10)/1.7), scroll=still?0:Math.min(t,10.4)*188;
+    const mid=H*.59;
+    disc(c,113,H*.32,65,'#fff29b');rays(c,H*.33,q*.02);
+    for(let i=-3;i<=3;i++)part(c,'cloud',i*236-scroll*.21%236,H*.33+sin(i)*64,.85);
+    for(let i=-2;i<=2;i++)part(c,'house',i*672-scroll*.46%672,H+86);
+    if(t<11)for(let i=-3;i<=3;i++){
+      const x=i*332-scroll%332, gap=mid+32*sin(i+Math.floor(scroll/332));
+      for(const d of [-1,1]){
+        const y=gap+d*136;
+        line(c,INK,38,x,y,x,y+d*H);
+        for(let j=0;j<H/24;j++)line(c,j%2?'#fffdf1':'#ff605f',30,x,y+d*j*24,x,y+d*(j+1)*24);
+        part(c,'pole',x,y+d*93,1,d<0?PI:0);
+      }
+    }
+    const swoop=still?0:sin(q*3.3);
+    for(const k of [0,1]){
+      const x=(k?96:-93)+(still?0:12*cos(q*3+k)*(1-final));
+      const y=mid+36+(k?1:-1)*swoop*32*(1-final)+final*Math.min(49,H*.07);
+      actor(c,k,x,y,H<500?.73:.79,q,{fly:true,tilt:.14*swoop,reach:.21});
+    }
+    const x=(1-final)*sin(q*1.7)*19,y=mid-95+9*sin(q*3);
+    c.save();c.translate(x,y);
+    if(final>0){
+      part(c,'cloud',0,22,final*.64);
+      disc(c,-18,1,4,INK);disc(c,18,1,4,INK);
+      c.beginPath();c.arc(0,6,8,0,PI);c.strokeStyle=INK;c.lineWidth=3;c.stroke();
+    }
+    c.translate(0,-16*final);c.rotate(.2*sin(q*6));
+    for(let i=-3;i<=3;i++)disc(c,i*9,-15+Math.abs(i)*2,12,'#b86132',INK);
+    line(c,'#ffb756',4,-25,-19,-13,-25,4,-26);
+    c.restore();
+    if(H>530)tag(c,'ציפור מספרה',H-64);
+  });
+ }
+};
+
+const runner={
+ id:'runner',name:'טמפל מספרה',title:'מרדף אחרי התור',
+ beats:[[0,'קוקו','קראו למספר 42!'],[2.2,'אבי','זה אני! חכו לי!'],
+ [4.5,'קוקו','אבי, למה אתה רץ?!'],[7.1,'אבי','שלא ייקחו לי את התור!'],
+ [10,'קוקו','אבל אתה הספר…'],[12.4,'אבי','אז מי מספר אותי?!']],
+ draw(c,w,h,t,still){
+  stage(c,w,h,['#0a3e66','#49d9c5','#fff4bb'],(W,H)=>{
+    const q=still?0:t,stop=ease((t-9.7)/.6),speed=Math.min(q,10)*2.1;
+    const horizon=H*.42;
+    for(let i=-4;i<=4;i++)part(c,'station',i*185,horizon-269);
+    for(let i=0;i<12;i++){
+      const p=(i+speed%1)/12;
+      const y=horizon+H*.58*p*p;
+      c.fillStyle=(i+Math.floor(speed))%2?'#49acb4':'#5dcad3';c.fillRect(-W/2,y,W,H-y);
+    }
+    for(let j=-7;j<=7;j++)line(c,'#fff6c9',5,0,horizon,j*W*.48,H);
+    for(let i=0;i<4;i++){
+      const z=((speed*.29+i/4)%1)**2;
+      for(const d of [-1,1])part(c,'chair',d*(65+z*W*.78),horizon+z*H*.57,.32+z*2.3);
+    }
+    const zoom=1+stop*.16;
+    for(const k of [1,0]){
+      const wave=sin(13*q+k*2)*(1-stop),jump=k?0:Math.max(0,1-((t-6)/.49)**2);
+      const x=(k?1:-1)*(88+sin(q*3)*7),y=H*.64+28+Math.abs(wave)*10-jump*76-k*42*(1-stop);
+      disc(c,x,H*.64+97,31,'#10294444');
+      actor(c,k,x,y,(k?.79:.9)*zoom,q,{run:wave,tilt:wave*.1,reach:stop*.35});
+    }
+    c.save();c.translate(Math.min(45,H*.022)*sin(q*3)*(1-stop),H*.36-9);c.scale(.69,.69);c.rotate(.14*sin(q*8));
+    c.beginPath();c.roundRect(-49,-34,98,68,11);c.fillStyle='#fffdf1';c.fill();c.lineWidth=4;c.strokeStyle=INK;c.stroke();
+    line(c,'#ff6262',6,-39,-23,39,-23);
+    c.fillStyle=INK;c.textAlign='center';c.font='900 42px Arial';c.fillText('42',0,21);c.restore();
+    if(H>530)tag(c,'טמפל מספרה',H-66,'#fff7dc');
+  });
+ }
+};
+
+  const catalog=[{id:'racing',name:'גבאי רייסינג',title:'הפן המעופף',beats,draw:scene},flappy,runner,battle];
   const DEFAULTS = Object.freeze({ gameId: 'barberGame', deathsPerAd: 2, durationSeconds: 15, skipAfterSeconds: 5, minIntervalMs: 0, playerId: null });
   const STYLE = `
 .bc-ad-cover,.bc-ad-gift{
@@ -362,14 +536,15 @@ function project(el,start,total){
   `;
   let styleInjected=false;
   let currentOverlay=null;
-  const defaultState=()=>({deaths:{}, lastShown:{}, views:{}});
+  const defaultState=()=>({deaths:{}, lastShown:{}, views:{},next:0});
+  let memory=defaultState();
   function load() {
     try { const parsed=JSON.parse(localStorage.getItem(STORAGE_KEY));
-      if(parsed && typeof parsed==='object')return {deaths:parsed.deaths||{},lastShown:parsed.lastShown||{},views:parsed.views||{}};
-    }catch(e){}
+      if(parsed && typeof parsed==='object')return {deaths:parsed.deaths||{},lastShown:parsed.lastShown||{},views:parsed.views||{},next:Number.isSafeInteger(parsed.next)&&parsed.next>=0?parsed.next:0};
+    }catch(e){return memory}
     return defaultState();
   }
-  function save(state) { try { localStorage.setItem(STORAGE_KEY,JSON.stringify(state)); } catch(e) {} }
+  function save(state) { memory=state; try { localStorage.setItem(STORAGE_KEY,JSON.stringify(state)); } catch(e) {} }
   function insertStyle(){ if(styleInjected)return;let st=document.createElement('style');st.id='bc-ad-style';st.textContent=STYLE;document.head.appendChild(st);styleInjected=true;}
   function normalizePlayer(v){const s=String(v===undefined||v===null?'guest':v).trim();return s.length?s.slice(0,120):'guest';}
   function makeNode(cls, html){const el=document.createElement('div');el.className=cls;el.innerHTML=html;document.body.appendChild(el);return el;}
@@ -403,7 +578,7 @@ function project(el,start,total){
     document.addEventListener('keydown',onEscape);
     currentOverlay={promise,close};tick();intervalId=setInterval(tick,160);
     // Keep timing and controls independent of canvas or image availability.
-    try { stopFilm=project(el,started,totalMs); } catch { /* retain text fallback */ }
+    try { stopFilm=project(el,started,totalMs,options.spot); } catch { /* retain text fallback */ }
     return promise;
   }
   function create(userConfig){
@@ -413,6 +588,7 @@ function project(el,start,total){
     const isAdFree=()=>false;
     const removeAds=()=>showJoke();
     function recordGameOver(){
+      if(currentOverlay)return currentOverlay.promise;
       const key=playerKey();const state=load();
       const id=gameId+'::'+key;
       state.deaths[id]=(Number(state.deaths[id])||0)+1;
@@ -423,13 +599,26 @@ function project(el,start,total){
         state.lastShown[id]=Date.now();
         const viewNumber=(Number(state.views[key])||0)+1;
         state.views[key]=viewNumber;
+        // One cursor per browser origin, independent of the game and player key.
+        const spot=catalog[state.next%catalog.length];
+        state.next=(state.next+1)%catalog.length;
         save(state);
         const skipAfterSeconds=viewNumber===1?5:viewNumber===2?3:0;
-        return showInterstitial({...options,playerKey:key,skipAfterSeconds});
+        return showInterstitial({...options,spot,playerKey:key,skipAfterSeconds});
       }
       save(state);return Promise.resolve({shown:false,reason:'not-due',deaths:state.deaths[id]});
     }
     return {recordGameOver,removeAds,isAdFree,getDeaths:()=>load().deaths[gameId+'::'+playerKey()]||0,getAdViews:()=>load().views[playerKey()]||0,playerId:playerKey};
   }
-  root.BarberCommonAds=Object.freeze({create,version:'2.1.0'});
+  // Opt-in screening page only. Never mutate the production loss or view counters.
+  if(document.currentScript?.hasAttribute('data-screening')){
+    root.screening={
+      list:catalog.map(({name,title})=>({name,title})),
+      play(index){
+        currentOverlay?.close('switched');
+        return showInterstitial({spot:catalog[index],durationSeconds:15,skipAfterSeconds:0});
+      }
+    };
+  }
+  root.BarberCommonAds=Object.freeze({create,version:'2.2.0'});
 })(window);
